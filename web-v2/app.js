@@ -19,7 +19,7 @@ let theme = store.get('theme', 'dark');
 document.documentElement.dataset.theme = theme;
 let doneAll = store.get('done', {}), marksAll = store.get('marks', {}), trace = store.get('trace', []);
 let profile = Object.assign({ xp: 0, m: 0, days: [], badges: {}, sound: true, haptic: true, tiersDone: {} }, store.get('profile', {}));
-let deps = [], depCache = {}, gridCache = {}, cur = null, undo = [], showHeat = false, showPark = true;
+let deps = [], packed = new Set(), depCache = {}, gridCache = {}, cur = null, undo = [], showHeat = false, showPark = true;
 const saveDone = () => store.set('done', doneAll), saveProfile = () => store.set('profile', profile), saveMarks = () => store.set('marks', marksAll);
 
 // ---------- carte ----------
@@ -47,7 +47,7 @@ const idb = (() => {
   };
 })();
 async function rawPack(code, nom) {
-  try { return await getJSON(`data/packs/${code}.json`); } catch (e) {}
+  if (packed.has(code)) try { return await getJSON(`data/packs/${code}.json`); } catch (e) {}
   const cached = await idb.get(code); if (cached) return cached;
   const q = Engine.overpassQuery(code); let lastErr;
   for (const url of OVERPASS) {
@@ -88,7 +88,7 @@ async function openUnit(code, circoId, whole) {
     render(); fit(); loaded(); updateHeader();
     if (!model.pieces.length) toast('Aucune rue trouvée dans cette zone');
   } catch (e) {
-    loaded(); toast(e.message.includes('injoignable') ? 'Impossible de joindre OpenStreetMap depuis cet aperçu. Dans l\u2019application, toute commune se charge.' : 'Erreur : ' + e.message, 7000);
+    loaded(); toast(e.message.includes('injoignable') ? `${u.n} n\u2019est pas embarquée et OpenStreetMap est injoignable ici. Les communes marquées « prête » se chargent partout ; les autres, depuis le site ou l\u2019appli.` : 'Erreur : ' + e.message, 8000);
   }
 }
 function updateHeader() {
@@ -98,7 +98,7 @@ function updateHeader() {
   $('whereName').textContent = cur.u.n;
   progress();
 }
-function fit() { if (cur) map.fitBounds(L.latLngBounds(cur.model.zoneLL.flat()), { paddingTopLeft: [16, 110], paddingBottomRight: [70, 110] }); }
+function fit() { if (cur) map.fitBounds(L.latLngBounds(cur.model.clipLL && cur.model.pieces.length ? cur.model.pieces.flatMap(p => p.ll) : cur.model.zoneLL.flat()), { paddingTopLeft: [16, 110], paddingBottomRight: [70, 110] }); }
 
 // ---------- rendu ----------
 function styleOf(p) {
@@ -120,7 +120,7 @@ function render() {
     p.line = L.polyline(p.ll, Object.assign({ lineCap: 'round', lineJoin: 'round' }, styleOf(p))).addTo(layers.lines);
     p.line.on('click', () => toggle([p]));
   }));
-  M.parking.forEach(p => L.marker(p.ll, { icon: L.divIcon({ className: 'pk', html: 'P' }), title: p.name || 'Parking', keyboard: false }).bindTooltip(esc(p.name || 'Parking'), { direction: 'top', offset: [0, -12] }).addTo(layers.park));
+  drawParking();
   M.places.forEach(p => L.marker(p.ll, { interactive: false, icon: L.divIcon({ className: 'lbl', html: esc(p.name) }) }).addTo(layers.labels));
   const mx = Math.max(1, ...M.heat.map(h => h.men));
   M.heat.forEach(h => {
@@ -131,6 +131,23 @@ function render() {
   map.removeLayer(layers.heat); if (showHeat) layers.heat.addTo(map);
   if (!showPark) map.removeLayer(layers.park);
 }
+// Parkings : un seul « P » par case de 56 px à l'écran, sinon une ville en est couverte.
+function drawParking() {
+  if (!cur) return;
+  layers.park.clearLayers();
+  const cells = new Map(), b = map.getBounds().pad(.2);
+  for (const p of cur.model.parking) {
+    if (!b.contains(p.ll)) continue;
+    const pt = map.latLngToLayerPoint(p.ll), k = Math.floor(pt.x / 56) + ':' + Math.floor(pt.y / 56);
+    const c = cells.get(k); c ? c.n++ : cells.set(k, { p, n: 1 });
+  }
+  for (const { p, n } of cells.values()) {
+    const name = n > 1 ? `${n} parkings ici — zoomez` : (p.name || 'Parking');
+    L.marker(p.ll, { icon: L.divIcon({ className: 'pk', html: n > 1 ? `P<sub>${n}</sub>` : 'P' }), title: name, keyboard: false })
+      .bindTooltip(esc(name), { direction: 'top', offset: [0, -12] }).addTo(layers.park);
+  }
+}
+map.on('zoomend moveend', () => { if (showPark) drawParking(); });
 function restyle() { if (cur) cur.model.pieces.forEach(p => p.line?.setStyle(styleOf(p))); }
 
 // ---------- avancement ----------
@@ -351,7 +368,7 @@ async function pickHtml(q) {
     h += pick.parent ? `<p class="lead">${esc(D.units.find(u => u.c === pick.parent).n)} se parcourt par arrondissement.</p>` : '';
     h += `<div class="list">${us.slice(0, 300).map(u => {
       const sh = u.parts && pick.circo !== '*' ? u.parts.find(p => p[0] === pick.circo) : null;
-      return `<button class="item" data-unit="${esc(u.c)}"><span class="sp"><span class="t">${esc(u.n)}</span><br><span class="s num">${fmt(u.p)} hab. · ${fmt(u.men || 0)} ménages${u.arr ? ' · par arrondissement' : ''}</span></span>${sh ? `<span class="tag" style="background:#bf5af2">${Math.round(sh[1] * 100)} %</span>` : u.parts ? '<span class="tag" style="background:#bf5af2">partagée</span>' : ''}</button>`;
+      return `<button class="item" data-unit="${esc(u.c)}"><span class="sp"><span class="t">${esc(u.n)}</span><br><span class="s num">${fmt(u.p)} hab. · ${fmt(u.men || 0)} ménages${u.arr ? ' · par arrondissement' : ''}</span></span>${packed.has(u.c) ? '<span class="tag" style="background:var(--done)">prête</span>' : ''}${sh ? `<span class="tag" style="background:#bf5af2">${Math.round(sh[1] * 100)} %</span>` : u.parts ? '<span class="tag" style="background:#bf5af2">partagée</span>' : ''}</button>`;
     }).join('') || '<p style="color:var(--mut)">Aucune commune.</p>'}</div>${us.length > 300 ? '<p style="color:var(--mut)">Affinez la recherche pour voir les autres.</p>' : ''}`;
   }
   return h;
@@ -388,7 +405,7 @@ function flash(st) { flashL?.remove(); flashL = L.featureGroup(st.pieces.map(p =
 
 // ---------- contrôles ----------
 $('tHeat').onclick = () => { showHeat = !showHeat; showHeat ? layers.heat.addTo(map) : map.removeLayer(layers.heat); $('tHeat').setAttribute('aria-pressed', showHeat); };
-$('tPark').onclick = () => { showPark = !showPark; showPark ? layers.park.addTo(map) : map.removeLayer(layers.park); $('tPark').setAttribute('aria-pressed', showPark); };
+$('tPark').onclick = () => { showPark = !showPark; if (showPark) { drawParking(); layers.park.addTo(map); } else map.removeLayer(layers.park); $('tPark').setAttribute('aria-pressed', showPark); };
 $('tFit').onclick = () => { follow = false; fit(); };
 $('tTheme').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = theme; store.set('theme', theme); setTiles(); if (cur) render(); };
 
@@ -452,6 +469,7 @@ function onPos(la, lo, acc, hd, speed) {
 // ---------- démarrage ----------
 (async () => {
   try { deps = await getJSON('data/index/departements.json'); } catch (e) { toast('Index des communes introuvable', 6000); return; }
+  try { packed = new Set(await getJSON('data/packs/index.json')); } catch (e) {}
   const last = store.get('last', { code: '01424', circoId: '0102', whole: false });
   await openUnit(last.code, last.circoId, last.whole);
   if (store.get('gps', false)) startGps();
