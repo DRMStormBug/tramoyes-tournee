@@ -431,6 +431,6 @@ async function connectDb() {
 }
 }
 </script>
-<script>if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+<script>if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) { addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {})); const had = !!navigator.serviceWorker.controller; let once = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once && Date.now() - (+sessionStorage.swReload || 0) > 30000) { once = true; sessionStorage.swReload = Date.now(); location.reload(); } }); }</script>
 </body>
 </html>

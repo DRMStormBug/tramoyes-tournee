@@ -474,6 +474,6 @@ function onPos(la, lo, acc, hd, speed) {
   const last = store.get('last', { code: '01424', circoId: '0102', whole: false });
   await openUnit(last.code, last.circoId, last.whole);
   if (store.get('gps', false)) startGps();
-  if ('serviceWorker' in navigator && !NATIVE && location.protocol === 'https:' && !location.hostname.endsWith('claudeusercontent.com')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && !NATIVE && location.protocol === 'https:' && !location.hostname.endsWith('claudeusercontent.com')) { navigator.serviceWorker.register('sw.js').catch(() => {}); const had = !!navigator.serviceWorker.controller; let once = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once && Date.now() - (+sessionStorage.swReload || 0) > 30000) { once = true; sessionStorage.swReload = Date.now(); location.reload(); } }); }
 })();
 }

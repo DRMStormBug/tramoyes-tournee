@@ -1,7 +1,9 @@
-// Offline: app files from cache (refreshed in the background), map tiles cache-first.
-const APP = 'tournee-v2-app-2', TILES = 'tournee-v2-tiles-2', MAX_TILES = 4000;
+// Hors ligne : fichiers de l'appli en « réseau d'abord » (toujours la dernière version
+// quand il y a du réseau, la copie locale sinon), tuiles de carte en « cache d'abord ».
+const APP = 'tournee-v2-app-3', TILES = 'tournee-v2-tiles-2', MAX_TILES = 4000;
 const FILES = ['./', 'index.html', 'engine.js', 'app.js', 'leaflet/leaflet.js', 'leaflet/leaflet.css', 'manifest.webmanifest', 'icons/icon-192.png', 'data/index/departements.json'];
-self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
+// cache: 'reload' : sinon le navigateur peut resservir une ancienne copie (GitHub Pages : max-age=600).
+self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => Promise.all(FILES.map(f => fetch(new Request(f, { cache: 'reload' })).then(r => r.ok && c.put(f, r))))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== APP && k !== TILES).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
@@ -17,9 +19,12 @@ self.addEventListener('fetch', e => {
   }
   if (u.origin === location.origin) {
     e.respondWith(caches.open(APP).then(async c => {
-      const hit = await c.match(e.request, {ignoreSearch: true});
-      const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
-      return hit || net;
+      const hit = await c.match(e.request, { ignoreSearch: true });
+      // URL seule : une requête de navigation ne peut pas être recopiée avec des options.
+      const net = fetch(e.request.url, { cache: 'no-cache' }).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; });
+      if (!hit) return net;
+      // Réseau faible sur le terrain : au-delà de 4 s, on sert la copie locale (le réseau la mettra à jour).
+      return Promise.race([net, new Promise(ok => setTimeout(() => ok(hit), 4000))]).catch(() => hit);
     }));
   }
 });
