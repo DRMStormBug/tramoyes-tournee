@@ -1,0 +1,6 @@
+{
+  "appId": "fr.tramoyes.tournee",
+  "appName": "Tournée Tramoyes",
+  "webDir": "www",
+  "android": { "useLegacyBridge": true }
+}

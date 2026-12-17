@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tournée boîtes aux lettres – Tramoyes</title>
+<meta name="theme-color" content="#1a1a19">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ecebe6,#161716);--ink:light-dark(#151514,#f1f0ec);--mut:light-dark(#5d5d58,#a5a49e);
+--card:light-dark(#ffffff,#222321);--line:light-dark(#d8d8d4,#363733);--bld:light-dark(#c9c5ba,#3d3e3a);
+--todo:#ff4a1c;--done:#14a349;--none:light-dark(#8f8f88,#77776f);--acc:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 14px;background:var(--card);font-weight:700;box-shadow:0 1px 0 var(--line) inset,0 0 0 1px var(--line)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+header{background:#1a1a19;color:#f4f3ef;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center}
+header h1{margin:0;font-size:clamp(18px,4.4vw,26px);line-height:1.05;font-weight:800}
+header small{color:#b8b7b0;font-size:13px}
+#pct{font-size:clamp(28px,7vw,44px);font-weight:800;line-height:1;text-align:end;grid-row:span 2}
+#pct span{font-size:.45em;color:#b8b7b0;font-weight:500;display:block;margin-top:2px}
+#bar{grid-column:1/-1;height:8px;background:#3a3a37;border-radius:4px;overflow:hidden;display:flex}
+#bar i{display:block;background:var(--done);transition:width .4s}
+main{position:relative;display:grid;grid-template-columns:minmax(0,1fr)}
+#map{position:absolute;inset:0;background:var(--bg)}
+.leaflet-container{background:var(--bg);font:inherit}
+.leaflet-tile-pane{filter:grayscale(.85) contrast(.9);opacity:.8}
+.me{background:none;border:0}.me svg{width:34px;height:34px;display:block;transition:transform .3s}
+#recenter{position:absolute;right:10px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 120px);z-index:520;background:#2a6df4;color:#fff;box-shadow:0 4px 14px #0004}
+:root[data-theme=dark] .leaflet-tile-pane{filter:grayscale(1) invert(1) contrast(.8) brightness(.8);opacity:.6}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .leaflet-tile-pane{filter:grayscale(1) invert(1) contrast(.8) brightness(.8);opacity:.6}}
+.leaflet-control-attribution{font-size:11px}
+.place{font-weight:800;font-size:13px;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg);white-space:nowrap;pointer-events:none;transform:translate(-50%,-50%);width:max-content!important;height:auto!important}
+.place.v{font-size:17px}
+#dock{position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;z-index:500;pointer-events:none}
+#dock>*{pointer-events:auto}
+#gps{background:var(--todo);color:#fff;box-shadow:0 4px 14px #0004;padding:0 18px}
+#gps[aria-pressed=true]{background:var(--done)}
+#gps{flex:1;max-width:320px}
+#center{position:absolute;top:96px;right:10px;z-index:500;min-height:40px;font-size:14px;padding:0 10px}
+#toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 58px);z-index:600;background:#1a1a19;color:#f4f3ef;border-radius:14px;padding:8px 8px 8px 14px;display:none;align-items:center;gap:8px;max-width:calc(100% - 24px);box-shadow:0 6px 20px #0005}
+#toast.on{display:flex}
+#toast b{font-weight:700;font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#toast button{background:#33332f;color:#fff;box-shadow:none;min-height:38px;font-size:14px;flex:none}
+#gpsinfo{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:550;background:var(--card);border-radius:12px;padding:6px 12px;font-size:14px;box-shadow:0 2px 10px #0003;display:none;max-width:calc(100% - 24px)}
+#gpsinfo.on{display:block}
+aside{position:absolute;z-index:700;background:var(--card);display:none;flex-direction:column;box-shadow:0 0 30px #0004}
+aside.on{display:flex}
+@media (min-width:900px){aside{top:0;right:0;bottom:0;width:380px}}
+@media (max-width:899px){aside{left:0;right:0;bottom:0;height:72%;border-radius:18px 18px 0 0}}
+aside .top{padding:14px 16px 10px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
+aside .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+aside h2{margin:0;font-size:20px;flex:1}
+#q{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.chips button{min-height:36px;font-size:14px;padding:0 12px;border-radius:18px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+#list{overflow:auto;flex:1;padding:4px 0 20px}
+#list .it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 16px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center}
+#list .it:hover{background:color-mix(in srgb,var(--bg) 60%,transparent)}
+#list .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .meta{font-size:13px;color:var(--mut);grid-column:1}
+#list .pb{grid-column:1/-1;height:5px;border-radius:3px;background:color-mix(in srgb,var(--todo) 35%,transparent);overflow:hidden}
+#list .pb i{display:block;height:100%;background:var(--done)}
+#list .it.empty .pb{background:color-mix(in srgb,var(--none) 30%,transparent)}
+#list .all{min-height:36px;font-size:13px;padding:0 10px;grid-row:span 2}
+#list h3{font-size:13px;color:var(--mut);margin:14px 16px 4px;font-weight:700}
+#list .ad{padding:10px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.stats b{display:block;font-size:22px;line-height:1.1}
+.stats span{font-size:12px;color:var(--mut)}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);max-width:min(520px,calc(100% - 24px));padding:18px;box-shadow:0 10px 40px #0006}
+dialog::backdrop{background:#0007}
+dialog h2{margin:0 0 8px;font-size:20px}
+dialog p{margin:0 0 10px;color:var(--mut);font-size:15px}
+dialog textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px;font-size:14px}
+dialog .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px}
+.danger{background:var(--todo);color:#fff;box-shadow:none}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:18px;height:5px;border-radius:3px;vertical-align:middle;margin-right:5px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;z-index:900;background:var(--bg);font-weight:700}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div><h1>Tramoyes, rue par rue</h1><small id="sub">Chargement des rues…</small></div>
+  <div id="pct">–<span>des rues habitées</span></div>
+  <div id="bar"><i style="width:0"></i></div>
+</header>
+<main>
+  <div id="map"></div>
+  <div id="loading">Chargement de la carte de Tramoyes…</div>
+  <div id="gpsinfo"></div>
+  <button id="center">Commune</button>
+  <button id="recenter" hidden>Recentrer sur moi</button>
+  <div id="toast"><b id="tmsg"></b><button id="tundo">Annuler</button><button id="tall">Toute la rue</button></div>
+  <div id="dock">
+    <button id="gps" aria-pressed="false">Suivre ma position</button>
+    <button id="openList">Rues</button>
+    <button id="openMenu">Menu</button>
+  </div>
+  <aside id="panel" aria-label="Liste des rues">
+    <div class="top">
+      <div class="row"><h2>Rues et lieux-dits</h2><button id="closeList">Fermer</button></div>
+      <div class="stats" id="stats"></div>
+      <input id="q" type="search" placeholder="Rue, lieu-dit ou adresse (ex. 12 rue des pins)" autocomplete="off">
+      <div class="row chips" id="chips">
+        <button data-f="todo" aria-pressed="true">À faire</button>
+        <button data-f="all" aria-pressed="false">Toutes</button>
+        <button data-f="done" aria-pressed="false">Terminées</button>
+        <button id="empt" aria-pressed="false">Voies sans bâtiment</button>
+      </div>
+      <div class="legend"><span><i style="background:var(--todo)"></i>à faire</span><span><i style="background:var(--done)"></i>fait</span><span><i style="background:var(--none)"></i>aucun bâtiment</span></div>
+    </div>
+    <div id="list"></div>
+  </aside>
+</main>
+</div>
+
+<dialog id="dlgMenu">
+  <h2>Menu de la tournée</h2>
+  <p id="syncState">Votre avancement est enregistré sur ce téléphone, même hors connexion.</p>
+  <p>Pour reprendre ce que vous avez déjà fait sur la carte claude.ai : ouvrez-y « Menu », copiez le code, puis collez-le ici avec « Restaurer un code ». Même chose pour passer d'un téléphone à l'autre.</p>
+  <textarea id="code" readonly></textarea>
+  <div class="row"><button id="copy">Copier le code</button><button id="showImport">Restaurer un code</button></div>
+  <div id="importBox" hidden>
+    <p>Collez un code de sauvegarde. Les tronçons qu'il contient seront ajoutés à ceux déjà faits.</p>
+    <textarea id="importTxt"></textarea>
+    <div class="row"><button id="doImport">Ajouter ces tronçons</button></div>
+  </div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+  <div class="row" style="justify-content:space-between"><button id="clearTrace">Effacer mon tracé GPS</button><button class="danger" id="askReset">Tout remettre à zéro</button></div>
+  <div class="row"><button id="closeMenu">Fermer</button></div>
+</dialog>
+<dialog id="dlgReset">
+  <h2>Remettre la tournée à zéro ?</h2>
+  <p>Toutes les rues repasseront « à faire ». Pensez à copier le code de sauvegarde avant.</p>
+  <div class="row"><button id="noReset">Annuler</button><button class="danger" id="yesReset">Tout effacer</button></div>
+</dialog>
+
+<script src="leaflet/leaflet.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const LS_DONE = 'tramoyes.done.v1', LS_TRACE = 'tramoyes.trace.v1', LS_OPT = 'tramoyes.opt.v1';
+const ls = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const probe = document.createElement('i'); probe.style.display = 'none'; document.body.append(probe);
+const css = n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color; };
+
+let D, map, streets = [], pieces = [], done = ls.get(LS_DONE, {}), opt = Object.assign({f:'todo', empty:false}, ls.get(LS_OPT, {}));
+let trace = ls.get(LS_TRACE, []), undo = [], db = null, KX, KY = 110540, O;
+const hot = window.claude?.hot;
+
+fetch('tramoyes.json').then(r => r.json()).then(boot).catch(e => { $('loading').textContent = 'Impossible de charger les rues : ' + e.message; });
+
+function boot(data) {
+  D = data; O = D.o; KX = Math.cos(O[1]*Math.PI/180)*111320;
+  const ll = (x, y) => [O[1] + y/1e5, O[0] + x/1e5];
+  const pair = a => { const r = []; for (let i = 0; i < a.length; i += 2) r.push(ll(a[i], a[i+1])); return r; };
+  const R = L.canvas({padding:.5, tolerance:12});
+  map = L.map('map', {zoomControl:false, renderer:R, attributionControl:true, maxZoom:20});
+  L.control.zoom({position:'topright'}).addTo(map);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {subdomains:'abcd', maxZoom:20, maxNativeZoom:19, attribution:'© OpenStreetMap © CARTO · Overture Maps'}).addTo(map);
+  const border = D.b.map(p => ll(p[0], p[1]));
+  L.polygon([[[89,-179],[89,179],[-89,179],[-89,-179]], border], {renderer:R, stroke:false, fillColor:'#000', fillOpacity:.22, interactive:false}).addTo(map);
+  borderLine = L.polyline(border, {renderer:R, color:css('--ink'), weight:3, dashArray:'10 6', interactive:false}).addTo(map);
+  bldLayer = L.polygon(D.B.map(pair), {renderer:R, stroke:false, fillColor:css('--bld'), fillOpacity:1, interactive:false}).addTo(map);
+  D.s.forEach((s, si) => {
+    const st = {i:si, n:s.n, named:s.named, k:s.k, p:[], key:norm(s.n)};
+    s.p.forEach((p, pi) => {
+      const pts = pair(p.g), id = si + '.' + pi;
+      const P = {id, s:st, pi, pts, m:p.m, h:p.h, a:p.a, empty:!(p.h || p.a)};
+      P.samples = samples(pts); P.cov = new Uint8Array(P.samples.length);
+      const xs = P.samples.map(q => q[0]), ys = P.samples.map(q => q[1]);
+      P.bb = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      P.line = L.polyline(pts, {renderer:R, lineCap:'round'}).addTo(map);
+      P.line.on('click', () => togglePiece(P));
+      st.p.push(P); pieces.push(P);
+    });
+    st.h = st.p.reduce((t, p) => t + p.h, 0); st.m = st.p.reduce((t, p) => t + p.m, 0);
+    st.empty = st.p.every(p => p.empty);
+    st.bounds = L.latLngBounds(st.p.flatMap(p => p.pts));
+    streets.push(st);
+  });
+  D.l.forEach(([n, c, x, y]) => L.marker(ll(x, y), {interactive:false, icon:L.divIcon({className:'place' + (c === 'village' ? ' v' : ''), html:esc(n)})}).addTo(map));
+  window._addr = D.a.map(([n, si, x, y]) => ({n, s:streets[si], ll:ll(x, y), key:norm(n + ' ' + streets[si].n)}));
+  traceLine = L.polyline(trace, {renderer:R, color:'#2a6df4', weight:3, opacity:.7, interactive:false}).addTo(map);
+  map.fitBounds(L.latLngBounds(border), {padding:[10,10]});
+  pieces.forEach(style);
+  $('loading').remove();
+  stats(); renderList(); setChips();
+  hot?.snapshot?.(() => ({done}));
+  connectDb();
+  gpsReady();
+}
+
+// 10 m samples in local metres, for GPS coverage
+function toXY(ll) { return [(ll[1]-O[0])*KX, (ll[0]-O[1])*KY]; }
+function samples(pts) {
+  const out = []; const xy = pts.map(toXY);
+  for (let i = 0; i < xy.length - 1; i++) {
+    const [x1,y1] = xy[i], [x2,y2] = xy[i+1], d = Math.hypot(x2-x1, y2-y1), n = Math.max(1, Math.ceil(d/10));
+    for (let k = 0; k < n; k++) out.push([x1 + (x2-x1)*k/n, y1 + (y2-y1)*k/n]);
+  }
+  out.push(xy[xy.length-1]); return out;
+}
+
+function style(P) {
+  const d = !!done[P.id];
+  const c = d ? css('--done') : P.empty ? css('--none') : css('--todo');
+  const w = P.empty && !opt.empty ? 2.5 : P.s.k === 'track' ? 4 : 6;
+  P.line.setStyle({color:c, weight:d ? w + 1 : w, opacity:P.empty && !d && !opt.empty ? .75 : 1, dashArray:P.empty && !d ? '4 7' : null});
+}
+
+let traceLine, toastT, lastStreet = null, borderLine, bldLayer;
+function recolor() { if (!map) return; bldLayer.setStyle({fillColor:css('--bld')}); borderLine.setStyle({color:css('--ink')}); pieces.forEach(style); }
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolor);
+new MutationObserver(recolor).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+function setDone(P, v, src) {
+  if (!!done[P.id] === v) return false;
+  if (v) done[P.id] = Date.now(); else delete done[P.id];
+  style(P); return true;
+}
+function commit(sts) {
+  ls.set(LS_DONE, done); stats(); renderList();
+  if (db) new Set(sts).forEach(st => db.doc('rues/r' + st.i).set({d: st.p.filter(p => done[p.id]).map(p => p.pi), t: Date.now()}).catch(() => {}));
+}
+function togglePiece(P) {
+  const v = !done[P.id]; setDone(P, v);
+  undo.push([[P, !v]]); commit([P.s]);
+  toast((v ? 'Fait : ' : 'À refaire : ') + P.s.n, P.s);
+}
+function markStreet(st, v = true) {
+  const ch = st.p.filter(p => setDone(p, v)).map(p => [p, !v]);
+  if (ch.length) { undo.push(ch); commit([st]); }
+  toast((v ? 'Rue terminée : ' : 'Rue à refaire : ') + st.n, null);
+}
+function toast(msg, st) {
+  $('tmsg').textContent = msg; lastStreet = st; $('tall').hidden = !st || st.p.every(p => done[p.id]);
+  $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 5000);
+}
+$('tundo').onclick = () => { const a = undo.pop(); if (!a) return; a.forEach(([P, v]) => setDone(P, v)); commit(a.map(x => x[0].s)); $('toast').classList.remove('on'); };
+$('tall').onclick = () => lastStreet && markStreet(lastStreet, true);
+
+function counted(P) { return opt.empty || !P.empty; }
+function stats() {
+  const C = pieces.filter(counted), tot = C.reduce((t, p) => t + p.m, 0), dn = C.filter(p => done[p.id]).reduce((t, p) => t + p.m, 0);
+  const pct = tot ? Math.floor(dn / tot * 100) : 0;
+  const S = streets.filter(s => opt.empty || !s.empty), sd = S.filter(s => s.p.filter(counted).every(p => done[p.id])).length;
+  const hTot = pieces.reduce((t, p) => t + p.h, 0), hDone = pieces.filter(p => done[p.id]).reduce((t, p) => t + p.h, 0);
+  $('pct').firstChild.textContent = pct + ' %';
+  $('pct').lastChild.textContent = opt.empty ? 'de toutes les voies' : 'des rues habitées';
+  $('bar').firstElementChild.style.width = (tot ? dn / tot * 100 : 0) + '%';
+  $('sub').textContent = `${(dn/1000).toFixed(1)} km faits sur ${(tot/1000).toFixed(1)} km · reste ${((tot-dn)/1000).toFixed(1)} km`;
+  $('stats').innerHTML = `<div><b>${sd}/${S.length}</b><span>rues terminées</span></div><div><b>${((tot-dn)/1000).toFixed(1)} km</b><span>restant à parcourir</span></div><div><b>${hDone}/${hTot}</b><span>bâtiments desservis</span></div>`;
+}
+
+function renderList() {
+  if (!$('panel').classList.contains('on')) return;
+  const q = norm($('q').value);
+  let S = streets.filter(s => opt.empty || !s.empty).map(s => {
+    const c = s.p.filter(counted), m = c.reduce((t, p) => t + p.m, 0), d = c.filter(p => done[p.id]).reduce((t, p) => t + p.m, 0);
+    return {s, m, d, r: m ? d / m : 1};
+  });
+  if (opt.f === 'todo') S = S.filter(x => x.r < 1); else if (opt.f === 'done') S = S.filter(x => x.r >= 1);
+  if (q) S = S.filter(x => x.s.key.includes(q));
+  S.sort((a, b) => (a.s.named === b.s.named ? 0 : a.s.named ? -1 : 1) || a.s.n.localeCompare(b.s.n, 'fr'));
+  let html = S.map(x => `<div class="it${x.s.empty ? ' empty' : ''}" data-s="${x.s.i}"><span class="nm">${esc(x.s.n)}</span><button class="all" data-all="${x.s.i}">${x.r >= 1 ? 'À refaire' : 'Tout marquer'}</button><span class="meta">${Math.round(x.d / x.m * 100 || 0)} % · ${x.m >= 1000 ? (x.m/1000).toFixed(1) + ' km' : x.m + ' m'} · ${x.s.h} bâtiment${x.s.h > 1 ? 's' : ''}</span><span class="pb"><i style="width:${x.r * 100}%"></i></span></div>`).join('');
+  if (!S.length) html = `<h3>Aucune rue ${opt.f === 'todo' ? 'restante' : ''} pour ce filtre.</h3>`;
+  if (q && /\d/.test(q)) {
+    const A = window._addr.filter(a => (' ' + a.key).includes(' ' + q)).slice(0, 12);
+    if (A.length) html = '<h3>Adresses</h3>' + A.map((a, i) => `<div class="ad" data-a="${window._addr.indexOf(a)}">${esc(a.n)} ${esc(a.s.n)}</div>`).join('') + '<h3>Rues</h3>' + html;
+  }
+  $('list').innerHTML = html;
+}
+let flash;
+$('list').onclick = e => {
+  const all = e.target.closest('[data-all]');
+  if (all) { const st = streets[+all.dataset.all]; markStreet(st, !st.p.filter(counted).every(p => done[p.id])); return; }
+  const it = e.target.closest('[data-s]'), ad = e.target.closest('[data-a]');
+  if (it) { const st = streets[+it.dataset.s]; focus(st.bounds); flash?.remove(); flash = L.featureGroup(st.p.map(p => L.polyline(p.pts, {color:'#ffe600', weight:14, opacity:.6, interactive:false}))).addTo(map); flash.bringToBack(); setTimeout(() => flash?.remove(), 4000); }
+  if (ad) { const a = window._addr[+ad.dataset.a]; focus(null, a.ll); flash?.remove(); flash = L.circleMarker(a.ll, {radius:14, color:'#1a1a19', weight:3, fillColor:'#ffe600', fillOpacity:.9}).addTo(map); }
+};
+function focus(b, pt) {
+  if (innerWidth < 900) $('panel').classList.remove('on');
+  if (b) map.fitBounds(b, {padding:[40,40], maxZoom:18}); else map.setView(pt, 18);
+}
+$('q').oninput = renderList;
+function setChips() {
+  document.querySelectorAll('#chips [data-f]').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === opt.f));
+  $('empt').setAttribute('aria-pressed', opt.empty);
+}
+$('chips').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.f) opt.f = b.dataset.f; else { opt.empty = !opt.empty; pieces.forEach(style); stats(); }
+  ls.set(LS_OPT, opt); setChips(); renderList();
+};
+$('openList').onclick = () => { $('panel').classList.toggle('on'); renderList(); };
+$('closeList').onclick = () => $('panel').classList.remove('on');
+$('center').onclick = () => map.fitBounds(L.latLngBounds(D.b.map(p => [O[1] + p[1]/1e5, O[0] + p[0]/1e5])), {padding:[10,10]});
+
+// GPS: a piece counts as done once 60 % of its 10 m samples were within reach.
+// In the Android app (Capacitor) the native plugin keeps tracking with the screen off.
+const CAP = window.Capacitor, NATIVE = !!CAP?.isNativePlatform?.();
+const BG = NATIVE ? CAP.Plugins?.BackgroundGeolocation : null, LN = NATIVE ? CAP.Plugins?.LocalNotifications : null;
+const LS_GPS = 'tramoyes.gps.v1';
+let watch = null, me, meAcc, follow = true, wake = null, prevFix = null, heading = 0;
+function gpsInfo(t) { $('gpsinfo').textContent = t; $('gpsinfo').classList.toggle('on', !!t); }
+function gpsUi(on) {
+  $('gps').setAttribute('aria-pressed', on); $('gps').textContent = on ? 'GPS actif · arrêter' : 'Suivre ma position';
+  $('recenter').hidden = !on || follow;
+}
+async function keepAwake() { if (NATIVE || watch === null) return; try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+async function startGps() {
+  follow = true; gpsUi(true); gpsInfo('Recherche du signal GPS…'); ls.set(LS_GPS, true);
+  if (BG) {
+    try { await LN?.requestPermissions?.(); } catch (e) {}
+    try {
+      watch = await BG.addWatcher({backgroundTitle:'Tournée Tramoyes', backgroundMessage:'Suivi de la tournée en cours. Touchez pour revenir à la carte.', requestPermissions:true, stale:false, distanceFilter:2}, (loc, err) => {
+        if (err) {
+          if (err.code === 'NOT_AUTHORIZED') { gpsInfo('Localisation refusée. Autorisez « Toujours » dans les réglages de l\u2019application.'); BG.openSettings?.(); stopGps(); }
+          return;
+        }
+        if (loc) onPos({coords:{latitude:loc.latitude, longitude:loc.longitude, accuracy:loc.accuracy, heading:loc.bearing, speed:loc.speed}});
+      });
+    } catch (e) { gpsInfo('Impossible de démarrer le GPS : ' + (e.message || e)); stopGps(); }
+    return;
+  }
+  if (!('geolocation' in navigator)) { gpsInfo('GPS indisponible sur cet appareil. Touchez les rues pour les marquer.'); stopGps(); return; }
+  keepAwake();
+  watch = navigator.geolocation.watchPosition(onPos, err => {
+    gpsInfo(err.code === 1 ? 'Accès à la position refusé. Autorisez la localisation pour ce site dans Chrome, ou touchez les rues pour les marquer.' : 'Signal GPS perdu, nouvel essai…');
+    if (err.code === 1) stopGps();
+  }, {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
+}
+function stopGps() {
+  if (watch !== null) { if (BG) BG.removeWatcher({id:watch}).catch?.(() => {}); else navigator.geolocation.clearWatch(watch); }
+  watch = null; ls.set(LS_GPS, false); gpsUi(false); wake?.release().catch(() => {}); wake = null;
+  if (!$('gpsinfo').textContent.startsWith('Localisation refusée') && !$('gpsinfo').textContent.startsWith('Accès')) gpsInfo('');
+}
+$('gps').onclick = () => watch === null ? startGps() : stopGps();
+$('recenter').onclick = () => { follow = true; $('recenter').hidden = true; if (me) map.setView(me.getLatLng(), Math.max(map.getZoom(), 17)); };
+const arrow = () => L.divIcon({className:'me', iconSize:[34,34], iconAnchor:[17,17], html:`<svg viewBox="0 0 34 34" style="transform:rotate(${heading}deg)"><circle cx="17" cy="17" r="10" fill="#2a6df4" stroke="#fff" stroke-width="3"/><path d="M17 1 L23 10 L11 10 Z" fill="#2a6df4" stroke="#fff" stroke-width="1.5"/></svg>`});
+function onPos(pos) {
+  const {latitude:la, longitude:lo, accuracy:acc, heading:hd, speed} = pos.coords, ll = [la, lo];
+  if (!map) return;
+  if (prevFix && map.distance(prevFix, ll) > 3) {
+    if (hd != null && !isNaN(hd) && speed > .5) heading = hd;
+    else { const y = Math.sin((lo - prevFix[1]) * Math.PI/180) * Math.cos(la * Math.PI/180), x = Math.cos(prevFix[0]*Math.PI/180) * Math.sin(la*Math.PI/180) - Math.sin(prevFix[0]*Math.PI/180) * Math.cos(la*Math.PI/180) * Math.cos((lo - prevFix[1])*Math.PI/180); heading = (Math.atan2(y, x) * 180/Math.PI + 360) % 360; }
+    prevFix = ll;
+  } else if (!prevFix) prevFix = ll;
+  if (!me) {
+    meAcc = L.circle(ll, {radius:acc, color:'#2a6df4', weight:1, fillOpacity:.08, interactive:false}).addTo(map);
+    me = L.marker(ll, {icon:arrow(), interactive:false, keyboard:false, zIndexOffset:1000}).addTo(map);
+  }
+  me.setLatLng(ll); me.setIcon(arrow()); meAcc.setLatLng(ll).setRadius(acc);
+  if (follow && document.visibilityState !== 'hidden') map.setView(ll, Math.max(map.getZoom(), 17), {animate:true});
+  if (acc > 40) { gpsInfo(`Précision GPS faible (${Math.round(acc)} m) – marquage auto en pause`); return; }
+  gpsInfo(`GPS ±${Math.round(acc)} m${speed > .3 ? ' · ' + (speed * 3.6).toFixed(0) + ' km/h' : ''} – marquage automatique`);
+  const last = trace[trace.length - 1];
+  if (!last || map.distance(last, ll) > 5) { trace.push([+la.toFixed(6), +lo.toFixed(6)]); if (trace.length > 30000) trace.shift(); traceLine.setLatLngs(trace); ls.set(LS_TRACE, trace); }
+  const [x, y] = toXY(ll), r = Math.min(Math.max(acc, 18), 28), ch = [];
+  for (const P of pieces) {
+    if (done[P.id] || x < P.bb[0] - r || x > P.bb[2] + r || y < P.bb[1] - r || y > P.bb[3] + r) continue;
+    let hit = false;
+    P.samples.forEach((s, i) => { if (Math.hypot(s[0] - x, s[1] - y) <= r) { P.cov[i] = 1; hit = true; } });
+    if (hit && P.cov.reduce((t, v) => t + v, 0) >= P.cov.length * .6 && setDone(P, true)) ch.push([P, false]);
+  }
+  if (ch.length) { undo.push(ch); commit(ch.map(c => c[0].s)); toast('Fait : ' + ch[0][0].s.n, ch[0][0].s); }
+}
+function gpsReady() {
+  map.on('dragstart', () => { follow = false; if (watch !== null) $('recenter').hidden = false; });
+  if (ls.get(LS_GPS, false)) startGps();
+}
+$('center').addEventListener('click', () => { follow = false; if (watch !== null) $('recenter').hidden = false; });
+
+// Save / restore
+const code = () => 'TRMY1:' + Object.keys(done).join(',');
+$('openMenu').onclick = () => { $('code').value = code(); $('importBox').hidden = true; $('dlgMenu').showModal(); };
+$('closeMenu').onclick = () => $('dlgMenu').close();
+$('copy').onclick = async () => { $('code').select(); try { await navigator.clipboard.writeText(code()); $('copy').textContent = 'Copié'; } catch (e) { $('copy').textContent = 'Sélectionné : copiez-le'; } setTimeout(() => $('copy').textContent = 'Copier le code', 2500); };
+$('showImport').onclick = () => { $('importBox').hidden = false; $('importTxt').focus(); };
+$('doImport').onclick = () => {
+  const t = $('importTxt').value.trim(); if (!t.startsWith('TRMY1:')) { $('doImport').textContent = 'Code non reconnu'; return; }
+  const ids = new Set(t.slice(6).split(',')), ch = [];
+  pieces.forEach(P => { if (ids.has(P.id) && setDone(P, true)) ch.push([P, false]); });
+  if (ch.length) { undo.push(ch); commit(ch.map(c => c[0].s)); }
+  $('doImport').textContent = ch.length + ' tronçons ajoutés'; $('code').value = code();
+};
+$('clearTrace').onclick = () => { trace = []; traceLine.setLatLngs(trace); ls.set(LS_TRACE, trace); $('clearTrace').textContent = 'Tracé effacé'; };
+$('askReset').onclick = () => $('dlgReset').showModal();
+$('noReset').onclick = () => $('dlgReset').close();
+$('yesReset').onclick = () => {
+  const ch = pieces.filter(P => setDone(P, false)).map(P => [P, true]);
+  if (ch.length) { undo.push(ch); commit(streets); }
+  pieces.forEach(P => P.cov.fill(0)); $('dlgReset').close(); $('dlgMenu').close(); toast('Tournée remise à zéro', null);
+};
+
+// Optional sync across devices when hosted on claude.ai
+async function connectDb() {
+  try {
+    db = await window.claude?.use?.('db'); if (!db) return;
+    $('syncState').textContent = 'Votre avancement est synchronisé avec votre compte Claude : il apparaît sur tous vos appareils où cette page est ouverte.';
+    db.collection('rues').onSnapshot(snap => {
+      if (snap.metadata?.fromCache) return;
+      const touched = [];
+      snap.docs.forEach(d => {
+        const st = streets[+d.id.slice(1)]; if (!st) return;
+        const set = new Set(d.data().d || []);
+        st.p.forEach(P => { if (set.has(P.pi) ? !done[P.id] : done[P.id]) { set.has(P.pi) ? (done[P.id] = Date.now()) : delete done[P.id]; style(P); touched.push(st); } });
+      });
+      if (touched.length) { ls.set(LS_DONE, done); stats(); renderList(); }
+    }, () => {});
+  } catch (e) { db = null; }
+}
+}
+</script>
+<script>if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+</body>
+</html>

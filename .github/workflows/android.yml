@@ -1,0 +1,58 @@
+name: Application Android (APK)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install --no-audit --no-fund
+      - run: npx cap add android
+      - name: Icône, notification et permissions de localisation
+        run: |
+          cp -r android-res/* android/app/src/main/res/
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          perms = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_LOCATION', 'POST_NOTIFICATIONS', 'WAKE_LOCK']
+          add = ''.join(f'    <uses-permission android:name="android.permission.{x}" />\n' for x in perms if f'permission.{x}"' not in s)
+          s = s.replace('</manifest>', add + '</manifest>')
+          open(p, 'w').write(s)
+          PY
+          cat >> android/app/build.gradle <<'GR'
+          android {
+              signingConfigs {
+                  tournee {
+                      storeFile file("../../signing/tournee.keystore")
+                      storePassword "tournee-tramoyes"
+                      keyAlias "tournee"
+                      keyPassword "tournee-tramoyes"
+                  }
+              }
+              buildTypes { debug { signingConfig signingConfigs.tournee } }
+          }
+          GR
+      - run: npx cap sync android
+      - run: cd android && ./gradlew assembleDebug --no-daemon --stacktrace
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk tournee-tramoyes.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tournee-tramoyes-apk
+          path: tournee-tramoyes.apk
+      - name: Publier l'APK dans « Releases »
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk --yes --cleanup-tag || true
+          gh release create apk tournee-tramoyes.apk --title "Application Android – dernière version" --notes "Téléchargez tournee-tramoyes.apk depuis votre téléphone Android et ouvrez-le pour l'installer. Version du commit ${GITHUB_SHA::7}."
