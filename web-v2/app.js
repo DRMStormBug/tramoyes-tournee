@@ -28,7 +28,7 @@ const map = L.map('map', { zoomControl: false, renderer: R, attributionControl: 
 let tiles;
 function setTiles() {
   tiles?.remove();
-  tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/${theme === 'light' ? 'light_all' : 'dark_all'}/{z}/{x}/{y}{r}.png`, { subdomains: 'abcd', maxZoom: 20, maxNativeZoom: 19, attribution: '© OpenStreetMap © CARTO · INSEE · Overture' }).addTo(map);
+  tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, crossOrigin: true, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · INSEE · Overture' }).addTo(map);
 }
 setTiles();
 const layers = { mask: L.layerGroup().addTo(map), bld: L.layerGroup().addTo(map), heat: L.layerGroup(), lines: L.layerGroup().addTo(map), park: L.layerGroup().addTo(map), labels: L.layerGroup().addTo(map), marks: L.layerGroup().addTo(map), trace: L.layerGroup().addTo(map) };

@@ -31,7 +31,7 @@ Toutes ouvertes, toutes françaises ou OpenStreetMap.
 | Circonscriptions législatives | INSEE, contours simplifiés (découpage en vigueur depuis 2012, fichier 2022) | Pré-calculé dans l'index |
 | **Ménages** (≈ boîtes aux lettres) | INSEE, Filosofi 2021, carreaux de 200 m, avec la part en habitat collectif | Pré-calculé : `web-v2/data/grid/<dep>.json` (55 Mo pour la métropole) |
 | Rues, bâtiments, parkings, lieux-dits, contour communal | OpenStreetMap via l'API Overpass | **À la demande**, depuis le téléphone, puis gardé hors connexion (IndexedDB) |
-| Fond de carte | CARTO (tuiles OpenStreetMap) | En ligne, mis en cache par le service worker |
+| Fond de carte | Tuiles OpenStreetMap (tile.openstreetmap.org) | En ligne, mis en cache par le service worker |
 
 Scripts de préparation (Python) dans `tools/` : `build_grid.py`, `build_index.py`, `build_pack_overture.py` (paquet témoin depuis Overture Maps).
 
@@ -82,7 +82,7 @@ Inspiration : le « Liquid Glass » d'iOS. Carte plein écran sombre, et par-des
 * **Contours de circonscription simplifiés** (avertissement INSEE) : près d'une limite, une rue peut tomber du mauvais côté. Il faudrait le contour officiel détaillé, construit à partir des cantons et des décrets.
 * **INSEE et ménages** : les carreaux de moins de 11 ménages sont imputés. Un ménage n'est pas exactement une boîte aux lettres (résidences secondaires, logements vacants, commerces).
 * **Overpass** est un service gratuit et partagé : une grande commune (Toulouse entière) peut être lente ou refusée. Le découpage par circonscription ou par arrondissement limite le problème.
-* **Tuiles CARTO** : gratuites jusqu'à 75 000 affichages par mois, en usage non commercial.
+* **Tuiles OpenStreetMap** : gratuites, sans clé, pour un usage modéré (politique d’usage OSMF). CARTO exige désormais une clé API (tuiles filigranées sinon). Au-delà de quelques utilisateurs, passer à un fournisseur dédié ou à des tuiles auto-hébergées.
 * **Panneaux d'affichage libre** : saisis à la main pour l'instant ; il n'existe pas de jeu national ouvert.
 
 ---

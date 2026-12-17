@@ -37,8 +37,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-o
 #map{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 0%,#101627 0%,var(--bg) 60%)}
 :root[data-theme=light] #map{background:radial-gradient(120% 80% at 50% 0%,#f7f9fc 0%,var(--bg) 70%)}
 .leaflet-container{background:transparent;font:inherit}
-.leaflet-tile-pane{opacity:.55;filter:saturate(.4)}
-:root[data-theme=light] .leaflet-tile-pane{opacity:.8;filter:saturate(.3)}
+.leaflet-tile-pane{opacity:.5;filter:grayscale(1) invert(1) contrast(.85) brightness(.8)}
+:root[data-theme=light] .leaflet-tile-pane{opacity:.8;filter:grayscale(.7) contrast(.9)}
 .leaflet-control-attribution{background:transparent!important;color:var(--faint)!important;font-size:10px}
 .leaflet-control-attribution a{color:var(--faint)!important}
 

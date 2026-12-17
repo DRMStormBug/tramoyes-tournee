@@ -175,7 +175,7 @@ function boot(data) {
   const R = L.canvas({padding:.5, tolerance:12});
   map = L.map('map', {zoomControl:false, renderer:R, attributionControl:true, maxZoom:20});
   L.control.zoom({position:'topright'}).addTo(map);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {subdomains:'abcd', maxZoom:20, maxNativeZoom:19, attribution:'© OpenStreetMap © CARTO · Overture Maps'}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, crossOrigin:true, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Overture Maps'}).addTo(map);
   const border = D.b.map(p => ll(p[0], p[1]));
   L.polygon([[[89,-179],[89,179],[-89,179],[-89,-179]], border], {renderer:R, stroke:false, fillColor:'#000', fillOpacity:.22, interactive:false}).addTo(map);
   borderLine = L.polyline(border, {renderer:R, color:css('--ink'), weight:3, dashArray:'10 6', interactive:false}).addTo(map);

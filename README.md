@@ -20,7 +20,7 @@ Sur la carte claude.ai ou un autre téléphone : Menu → Copier le code. Dans l
 
 ## Données
 Rues, bâtiments, adresses et lieux-dits : OpenStreetMap via Overture Maps (décembre 2026). Limite communale : geo.api.gouv.fr.
-Fond de carte : © OpenStreetMap © CARTO.
+Fond de carte : © OpenStreetMap (tile.openstreetmap.org).
 
 ## Note technique
 `signing/tournee.keystore` signe l'APK pour que chaque nouvelle version s'installe par-dessus la précédente sans perdre l'avancement.
