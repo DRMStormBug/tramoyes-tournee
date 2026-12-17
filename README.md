@@ -25,3 +25,7 @@ Fond de carte : © OpenStreetMap © CARTO.
 ## Note technique
 `signing/tournee.keystore` signe l'APK pour que chaque nouvelle version s'installe par-dessus la précédente sans perdre l'avancement.
 C'est une clé jetable propre à cette appli personnelle ; ne la réutilisez pas pour autre chose.
+
+## Version 2 (expérimentale) : toute la France
+Dossier `web-v2/`, servi à l'adresse `/v2/` du site. Choix département → circonscription → commune, rues classées par priorité selon les ménages INSEE, parkings, panneaux d'affichage libre, progression gamifiée. Voir [CONCEPT.md](CONCEPT.md).
+L'APK actuel reste la v1 (Tramoyes seule) tant que la v2 n'a pas été testée sur téléphone.

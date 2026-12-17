@@ -19,8 +19,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Assembler le site (v1 à la racine, v2 dans /v2)
+        run: |
+          mkdir site
+          cp -r www/. site/
+          cp -r web-v2 site/v2
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: www
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v4
