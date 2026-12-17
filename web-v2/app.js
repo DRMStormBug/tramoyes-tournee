@@ -88,7 +88,8 @@ async function openUnit(code, circoId, whole) {
     render(); fit(); loaded(); updateHeader();
     if (!model.pieces.length) toast('Aucune rue trouvée dans cette zone');
   } catch (e) {
-    loaded(); toast(e.message.includes('injoignable') ? `${u.n} n\u2019est pas embarquée et OpenStreetMap est injoignable ici. Les communes marquées « prête » se chargent partout ; les autres, depuis le site ou l\u2019appli.` : 'Erreur : ' + e.message, 8000);
+    loaded(); const onSite = window.Capacitor || /github\.io$|^localhost$/.test(location.hostname);
+    toast(!e.message.includes('injoignable') ? 'Erreur : ' + e.message : onSite ? `OpenStreetMap ne répond pas pour ${u.n} (réseau faible ou serveurs saturés). Réessayez dans une minute.` : `${u.n} n\u2019est pas embarquée et OpenStreetMap est injoignable ici. Les communes marquées « prête » se chargent partout ; les autres, depuis le site ou l\u2019appli.`, 8000);
   }
 }
 function updateHeader() {
